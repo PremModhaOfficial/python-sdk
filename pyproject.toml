@@ -1,7 +1,7 @@
 [project]
 name = "motadata-py-sdk"
-version = "0.1.0"
-description = "Motadata Python SDK"
+version = "1.0.0"
+description = "Motadata Python SDK — async resourcepool"
 requires-python = ">=3.11"
 dependencies = []
 
@@ -27,16 +27,45 @@ where = ["src"]
 [tool.pytest.ini_options]
 asyncio_mode = "strict"
 testpaths = ["tests"]
+python_files = ["test_*.py", "bench_*.py"]
+python_functions = ["test_*", "bench_*"]
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
 target-version = "py311"
 line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "ASYNC", "RUF", "SIM", "PT"]
+ignore = [
+  # Pytest's parametrize tuple-vs-list noise; not productive on this codebase.
+  "PT007",
+  # Allow `assert` in tests (PT018 disabled for clarity is unnecessary; PT011 over-strict on match=).
+  "PT011",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = [
+  "B011",  # asserts in tests are intentional
+  "SLF001",  # private member access in tests is intentional (testability)
+]
 
 [tool.mypy]
 strict = true
 python_version = "3.11"
 mypy_path = "src"
 
+[[tool.mypy.overrides]]
+module = "motadata_py_sdk.resourcepool._pool"
+warn_unused_ignores = true
+
 [tool.coverage.run]
-source = ["src"]
+source = ["src/motadata_py_sdk/resourcepool"]
 branch = true
+
+[tool.coverage.report]
+exclude_lines = [
+  "pragma: no cover",
+  "if TYPE_CHECKING:",
+  "raise NotImplementedError",
+]
