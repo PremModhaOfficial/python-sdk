@@ -138,15 +138,18 @@ def bench_try_acquire(benchmark: pytest.FixtureRequest) -> None:
             iterations=1,
         )
         # Per-op timing (the `benchmark` fixture reports total round wallclock;
-        # the meaningful number is round_time / BATCH).
-        round_median_ns = float(benchmark.stats["median"]) * 1e9  # type: ignore[attr-defined]
-        per_op_ns = round_median_ns / BATCH
-        print(
-            f"  bench_try_acquire (counter-mode, BATCH={BATCH}): "
-            f"per-op median = {per_op_ns:.1f} ns ({per_op_ns / 1000:.2f} us)",
-        )
-        benchmark.extra_info["batch"] = BATCH  # type: ignore[attr-defined]
-        benchmark.extra_info["per_op_ns"] = per_op_ns  # type: ignore[attr-defined]
+        # the meaningful number is round_time / BATCH). Only available when
+        # benchmarks are not disabled (--benchmark-disable returns stats=None).
+        stats_obj = getattr(benchmark, "stats", None)
+        if stats_obj is not None:
+            round_median_ns = float(stats_obj["median"]) * 1e9
+            per_op_ns = round_median_ns / BATCH
+            print(
+                f"  bench_try_acquire (counter-mode, BATCH={BATCH}): "
+                f"per-op median = {per_op_ns:.1f} ns ({per_op_ns / 1000:.2f} us)",
+            )
+            benchmark.extra_info["batch"] = BATCH  # type: ignore[attr-defined]
+            benchmark.extra_info["per_op_ns"] = per_op_ns  # type: ignore[attr-defined]
     finally:
         # Final cleanup: release any leftover holdings + close the pool.
         if held:
