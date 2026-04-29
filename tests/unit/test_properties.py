@@ -56,6 +56,7 @@ def test_invariant_in_use_plus_idle_le_max(max_size: int, n_ops: int) -> None:
 @settings(max_examples=10, deadline=1000)
 def test_stats_initial_state(max_size: int) -> None:
     """A freshly-constructed pool has zeroes everywhere except max_size."""
+
     async def factory() -> int:
         return 0
 

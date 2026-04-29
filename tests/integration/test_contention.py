@@ -14,7 +14,7 @@ import pytest
 from motadata_py_sdk.resourcepool import Pool, PoolConfig
 
 
-@pytest.mark.integration
+@pytest.mark.integration()
 async def test_32_acquirers_max4_no_deadlock() -> None:
     counter = [0]
     completions = [0]
@@ -39,7 +39,7 @@ async def test_32_acquirers_max4_no_deadlock() -> None:
     assert counter[0] <= 4
 
 
-@pytest.mark.integration
+@pytest.mark.integration()
 async def test_high_repetition_no_state_corruption() -> None:
     counter = [0]
 

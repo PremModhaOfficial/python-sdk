@@ -101,17 +101,17 @@ class TestPoolConstruction:
         pool = Pool(cfg)
         # Name visible via stats() metadata? No — name lives on the pool only.
         # Inspect through the private attribute the design declares.
-        assert pool._name == "resourcepool"  # type: ignore[attr-defined]
+        assert pool._name == "resourcepool"
 
     def test_async_on_create_detected(self) -> None:
         cfg = PoolConfig[int](max_size=1, on_create=_factory_async)
         pool = Pool(cfg)
-        assert pool._async_on_create is True  # type: ignore[attr-defined]
+        assert pool._async_on_create is True
 
     def test_sync_on_create_detected(self) -> None:
         cfg = PoolConfig[int](max_size=1, on_create=_factory_sync)
         pool = Pool(cfg)
-        assert pool._async_on_create is False  # type: ignore[attr-defined]
+        assert pool._async_on_create is False
 
     def test_initial_stats(self) -> None:
         cfg = PoolConfig[int](max_size=4, on_create=_factory_sync)

@@ -114,9 +114,7 @@ class Pool(Generic[T]):
         # off the hot path.
         self._async_on_create: bool = inspect.iscoroutinefunction(config.on_create)
         self._async_on_reset: bool = (
-            inspect.iscoroutinefunction(config.on_reset)
-            if config.on_reset is not None
-            else False
+            inspect.iscoroutinefunction(config.on_reset) if config.on_reset is not None else False
         )
         self._async_on_destroy: bool = (
             inspect.iscoroutinefunction(config.on_destroy)
@@ -213,9 +211,7 @@ class Pool(Generic[T]):
         if self._closed:
             raise PoolClosedError("pool is closed")
 
-        deadline: float | None = (
-            None if timeout is None else monotonic() + timeout
-        )
+        deadline: float | None = None if timeout is None else monotonic() + timeout
 
         # Reserve flags so cleanup paths can roll back exactly the side-effects
         # they made. CancelledError is the only path that flows through these
@@ -432,9 +428,7 @@ class Pool(Generic[T]):
             self._closing = True
             self._slot_available.notify_all()
 
-        deadline: float | None = (
-            None if timeout is None else monotonic() + timeout
-        )
+        deadline: float | None = None if timeout is None else monotonic() + timeout
 
         # Wait for outstanding to drain. Yield to the loop between polls.
         while True:

@@ -14,7 +14,7 @@ import pytest
 from motadata_py_sdk.resourcepool import Pool, PoolConfig
 
 
-@pytest.mark.bench
+@pytest.mark.bench()
 def test_bench_acquire_contention(benchmark) -> None:  # type: ignore[no-untyped-def]
     """32-acquirer contention; throughput target 450k op/s.
 

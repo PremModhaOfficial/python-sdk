@@ -12,7 +12,7 @@ import pytest
 from motadata_py_sdk.resourcepool import Pool, PoolConfig
 
 
-@pytest.mark.bench
+@pytest.mark.bench()
 def test_bench_aclose_drain_1000(benchmark) -> None:  # type: ignore[no-untyped-def]
     """One-shot lifecycle bench. Budget: p50 100ms, heap 64KiB/call."""
     counter = [0]
@@ -28,9 +28,7 @@ def test_bench_aclose_drain_1000(benchmark) -> None:  # type: ignore[no-untyped-
             handles = loop.run_until_complete(
                 asyncio.gather(*[pool.acquire_resource() for _ in range(1000)])
             )
-            loop.run_until_complete(
-                asyncio.gather(*[pool.release(h) for h in handles])
-            )
+            loop.run_until_complete(asyncio.gather(*[pool.release(h) for h in handles]))
             loop.run_until_complete(pool.aclose())
         finally:
             loop.close()

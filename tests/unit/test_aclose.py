@@ -86,12 +86,18 @@ async def test_aclose_with_timeout_drains_in_use() -> None:
         await asyncio.sleep(0.10)
         await pool.release(b)
 
-    asyncio.create_task(_release_a())
-    asyncio.create_task(_release_b())
+    # Hold strong references so create_task return values are not GC'd
+    # before the task runs (RUF006 / asyncio guidance).
+    tasks = [
+        asyncio.create_task(_release_a()),
+        asyncio.create_task(_release_b()),
+    ]
 
     await pool.aclose(timeout=2.0)
     # Both should have been destroyed during close.
     assert sorted(destroyed) == [1, 2]
+    # Tasks should have completed (await for cleanup).
+    await asyncio.gather(*tasks)
 
 
 async def test_post_close_acquire_raises() -> None:

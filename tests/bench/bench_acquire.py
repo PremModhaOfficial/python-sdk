@@ -13,14 +13,15 @@ by sdk-benchmark-devil-python at T5 (Phase 3); this module is the harness.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterator
 
 import pytest
 
 from motadata_py_sdk.resourcepool import Pool, PoolConfig
 
 
-@pytest.fixture
-def hot_pool() -> tuple[Pool[int], asyncio.AbstractEventLoop]:
+@pytest.fixture()
+def hot_pool() -> Iterator[tuple[Pool[int], asyncio.AbstractEventLoop]]:
     """Pre-warmed pool with one idle resource ready for the fast path."""
     loop = asyncio.new_event_loop()
 
@@ -35,7 +36,7 @@ def hot_pool() -> tuple[Pool[int], asyncio.AbstractEventLoop]:
     loop.close()
 
 
-@pytest.mark.bench
+@pytest.mark.bench()
 def test_bench_acquire_idle(benchmark, hot_pool) -> None:  # type: ignore[no-untyped-def]
     """Hot-path: idle slot fast path. Budget: p50 50µs, heap 1024B/call."""
     pool, loop = hot_pool
@@ -50,7 +51,7 @@ def test_bench_acquire_idle(benchmark, hot_pool) -> None:  # type: ignore[no-unt
     benchmark(_runner)
 
 
-@pytest.mark.bench
+@pytest.mark.bench()
 def test_bench_acquire_resource_idle(benchmark, hot_pool) -> None:  # type: ignore[no-untyped-def]
     """Hot-path: power-user acquire_resource fast path. Budget: p50 40µs, heap 512B/call."""
     pool, loop = hot_pool
@@ -65,7 +66,7 @@ def test_bench_acquire_resource_idle(benchmark, hot_pool) -> None:  # type: igno
     benchmark(_runner)
 
 
-@pytest.mark.bench
+@pytest.mark.bench()
 def test_bench_try_acquire_idle(benchmark, hot_pool) -> None:  # type: ignore[no-untyped-def]
     """Sync hot path. Budget: p50 5µs, heap 0B/call."""
     pool, loop = hot_pool
@@ -82,7 +83,7 @@ def test_bench_try_acquire_idle(benchmark, hot_pool) -> None:  # type: ignore[no
     benchmark(_runner)
 
 
-@pytest.mark.bench
+@pytest.mark.bench()
 def test_bench_release(benchmark, hot_pool) -> None:  # type: ignore[no-untyped-def]
     """Hot-path: release with no on_reset. Budget: p50 30µs, heap 256B/call."""
     pool, loop = hot_pool

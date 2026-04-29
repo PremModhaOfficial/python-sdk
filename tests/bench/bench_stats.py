@@ -18,7 +18,7 @@ def _factory_sync() -> int:
     return 0
 
 
-@pytest.mark.bench
+@pytest.mark.bench()
 def test_bench_stats_snapshot(benchmark) -> None:  # type: ignore[no-untyped-def]
     """Cheap sync method; budget: p50 2µs, heap 96B/call."""
     cfg = PoolConfig[int](max_size=4, on_create=_factory_sync)
@@ -26,7 +26,7 @@ def test_bench_stats_snapshot(benchmark) -> None:  # type: ignore[no-untyped-def
     benchmark(pool.stats)
 
 
-@pytest.mark.bench
+@pytest.mark.bench()
 def test_bench_config_construct(benchmark) -> None:  # type: ignore[no-untyped-def]
     """Frozen+slotted dataclass __init__. Budget: p50 3µs, heap 320B/call."""
 
@@ -36,7 +36,7 @@ def test_bench_config_construct(benchmark) -> None:  # type: ignore[no-untyped-d
     benchmark(_construct)
 
 
-@pytest.mark.bench
+@pytest.mark.bench()
 def test_bench_acquired_aenter(benchmark) -> None:  # type: ignore[no-untyped-def]
     """AcquiredResource.__aenter__ on a hot pool. Budget: p50 8µs, heap 0B/call."""
     loop = asyncio.new_event_loop()

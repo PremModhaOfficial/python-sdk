@@ -50,8 +50,7 @@ async def test_cancel_mid_wait_no_leak() -> None:
 
 
 async def test_cancel_mid_create_rolls_back_state() -> None:
-    """If on_create itself is cancelled, _in_use and _created must roll back.
-    """
+    """If on_create itself is cancelled, _in_use and _created must roll back."""
     create_started = asyncio.Event()
     can_finish = asyncio.Event()
 

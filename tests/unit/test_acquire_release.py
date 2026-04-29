@@ -111,13 +111,16 @@ class TestAcquireContextManager:
     async def test_acquire_releases_on_body_exception(self) -> None:
         pool = _make_async_pool()
 
-        class _Boom(Exception):
+        class _BoomError(Exception):
             pass
 
-        with pytest.raises(_Boom):
+        async def _body() -> None:
             async with pool.acquire(timeout=1.0) as r:
                 assert r == 1
-                raise _Boom
+                raise _BoomError
+
+        with pytest.raises(_BoomError):
+            await _body()
 
         assert pool.stats().in_use == 0
         assert pool.stats().idle == 1

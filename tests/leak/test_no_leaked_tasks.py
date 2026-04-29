@@ -14,8 +14,8 @@ import pytest
 from motadata_py_sdk.resourcepool import Pool, PoolConfig
 
 
-@pytest.mark.leak
-async def test_aclose_idempotent_no_leak(asyncio_task_tracker: None) -> None:  # noqa: ARG001
+@pytest.mark.leak()
+async def test_aclose_idempotent_no_leak(asyncio_task_tracker: None) -> None:
     async def factory() -> int:
         return 1
 
@@ -27,8 +27,8 @@ async def test_aclose_idempotent_no_leak(asyncio_task_tracker: None) -> None:  #
     await pool.aclose()
 
 
-@pytest.mark.leak
-async def test_acquire_release_cycle_no_leak(asyncio_task_tracker: None) -> None:  # noqa: ARG001
+@pytest.mark.leak()
+async def test_acquire_release_cycle_no_leak(asyncio_task_tracker: None) -> None:
     async def factory() -> int:
         return 1
 
@@ -38,8 +38,8 @@ async def test_acquire_release_cycle_no_leak(asyncio_task_tracker: None) -> None
                 pass
 
 
-@pytest.mark.leak
-async def test_cancellation_no_leak(asyncio_task_tracker: None) -> None:  # noqa: ARG001
+@pytest.mark.leak()
+async def test_cancellation_no_leak(asyncio_task_tracker: None) -> None:
     async def factory() -> int:
         return 1
 

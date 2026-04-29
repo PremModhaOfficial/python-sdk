@@ -14,20 +14,20 @@ from motadata_py_sdk.resourcepool import (
 )
 
 
-class _UserBoom(Exception):
+class _UserBoomError(Exception):
     """Sentinel exception we raise from user-supplied hooks."""
 
 
 async def test_on_create_failure_chains_via_pep_3134() -> None:
     async def bad_create() -> int:
-        raise _UserBoom("kaboom")
+        raise _UserBoomError("kaboom")
 
     pool = Pool(PoolConfig[int](max_size=1, on_create=bad_create))
     with pytest.raises(ResourceCreationError) as excinfo:
         await pool.acquire_resource()
 
     # __cause__ MUST point to the original user exception (PEP 3134).
-    assert isinstance(excinfo.value.__cause__, _UserBoom)
+    assert isinstance(excinfo.value.__cause__, _UserBoomError)
     assert "kaboom" in str(excinfo.value.__cause__)
 
     # Slot accounting must roll back so the next acquire can retry.
@@ -44,7 +44,7 @@ async def test_on_create_failure_releases_slot_for_retry() -> None:
     async def flaky_create() -> int:
         attempts[0] += 1
         if attempts[0] == 1:
-            raise _UserBoom("first try fails")
+            raise _UserBoomError("first try fails")
         return 100 + attempts[0]
 
     pool = Pool(PoolConfig[int](max_size=1, on_create=flaky_create))
@@ -65,7 +65,7 @@ async def test_on_reset_failure_destroys_resource_and_frees_slot() -> None:
         return 1
 
     async def bad_reset(_x: int) -> None:
-        raise _UserBoom("reset failed")
+        raise _UserBoomError("reset failed")
 
     async def on_destroy(x: int) -> None:
         destroyed.append(x)
@@ -90,11 +90,12 @@ async def test_on_reset_failure_destroys_resource_and_frees_slot() -> None:
 
 async def test_on_destroy_failure_logs_warn_and_swallows() -> None:
     """on_destroy raising must NOT propagate; slot still freed."""
+
     async def factory() -> int:
         return 1
 
     async def bad_destroy(_x: int) -> None:
-        raise _UserBoom("destroy raised")
+        raise _UserBoomError("destroy raised")
 
     cfg = PoolConfig[int](max_size=1, on_create=factory, on_destroy=bad_destroy)
     pool = Pool(cfg)

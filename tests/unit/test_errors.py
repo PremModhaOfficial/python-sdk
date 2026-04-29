@@ -55,10 +55,13 @@ class TestExceptionTaxonomy:
 
     def test_resource_creation_error_supports_pep_3134_chaining(self) -> None:
         original = RuntimeError("original")
-        try:
+
+        def _chain() -> None:
             try:
                 raise original
             except RuntimeError as e:
                 raise ResourceCreationError("wrapper") from e
-        except ResourceCreationError as wrapper:
-            assert wrapper.__cause__ is original
+
+        with pytest.raises(ResourceCreationError) as excinfo:
+            _chain()
+        assert excinfo.value.__cause__ is original
