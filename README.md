@@ -12,7 +12,7 @@ Async Python SDK for the Motadata platform.
 pip install motadata-py-sdk
 ```
 
-Requires Python `>=3.11`. Zero runtime dependencies.
+Requires Python `>=3.12`. Zero runtime dependencies.
 
 ## Quickstart — `resourcepool`
 
