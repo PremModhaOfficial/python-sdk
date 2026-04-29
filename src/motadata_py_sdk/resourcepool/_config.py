@@ -25,7 +25,7 @@ class PoolConfig(Generic[T]):
     Construct once and pass to :class:`Pool`. The dataclass is ``frozen=True``
     (so ``__setattr__`` raises :class:`dataclasses.FrozenInstanceError`).
     ``slots`` is intentionally NOT used: ``@dataclass(slots=True)`` on a
-    ``Generic[T]`` subclass is broken in CPython 3.11–3.13 (the generated
+    ``Generic[T]`` subclass is broken in CPython 3.11-3.13 (the generated
     ``__setattr__`` mis-resolves through ``typing.Generic`` and raises
     :class:`TypeError`). ``PoolConfig`` is constructed at most once per
     :class:`Pool`, so the per-instance ``__dict__`` overhead is irrelevant.

@@ -270,7 +270,7 @@ class Pool(Generic[T]):
                     else:
                         remaining = deadline - monotonic()
                         if remaining <= 0:
-                            raise asyncio.TimeoutError
+                            raise TimeoutError
 
                     self._waiting += 1
                     try:
@@ -422,8 +422,13 @@ class Pool(Generic[T]):
             return
 
         async with self._slot_available:
-            if self._closed:
-                return  # double-checked under lock
+            # Double-checked locking pattern: another coroutine may have
+            # flipped self._closed True between the fast check above and the
+            # lock acquisition. mypy --strict warn_unreachable doesn't model
+            # concurrent mutation, so we route the re-check through a helper
+            # whose return type mypy can't narrow against the prior read.
+            if self._is_closed_recheck():
+                return
             self._closing = True
             self._slot_available.notify_all()
 
@@ -503,6 +508,19 @@ class Pool(Generic[T]):
             return
         on_reset_sync = cast("Callable[[T], None]", on_reset)
         on_reset_sync(resource)
+
+    def _is_closed_recheck(self) -> bool:
+        """Return ``self._closed`` opaquely.
+
+        Used inside :meth:`aclose` to express the double-checked-locking
+        invariant: a fast ``self._closed`` check outside the lock can be
+        invalidated by another coroutine before the lock is acquired, so the
+        check must be repeated under the lock. mypy --strict's
+        ``warn_unreachable`` narrows direct re-reads of ``self._closed`` to
+        ``False`` after the fast check; routing through a method preserves the
+        compile-time and runtime invariant simultaneously.
+        """
+        return self._closed
 
     async def _maybe_destroy(self, resource: T) -> None:
         """Best-effort invoke on_destroy; swallow exceptions at WARN log level."""
