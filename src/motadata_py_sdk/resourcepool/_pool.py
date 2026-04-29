@@ -23,7 +23,7 @@ import asyncio
 import inspect
 import logging
 from collections import deque
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable
 from time import monotonic
 from types import TracebackType
 from typing import Generic, TypeVar, cast
@@ -174,6 +174,15 @@ class Pool(Generic[T]):
             ResourceCreationError: ``on_create`` raised; ``__cause__`` is
                 the underlying user exception.
 
+        Note:
+            On the capacity-create slow path the pool's internal lock is
+            held while ``on_create`` is awaited (matching the Go pool's
+            ``Get`` semantics). If your ``on_create`` performs slow I/O
+            (e.g. opening a database connection), prefer to warm the pool
+            at startup — call :meth:`acquire` ``max_size`` times eagerly
+            and release immediately — so that the first concurrent
+            acquirers do not serialize through it. (DD-005)
+
         [traces-to: TPRD-5.2-acquire]
         """
         return AcquiredResource(self, timeout)
@@ -323,7 +332,7 @@ class Pool(Generic[T]):
             return r
         if self._in_use + len(self._idle) < self._max_size:
             # Sync on_create only path (already verified above).
-            on_create = cast("typing.Callable[[], T]", self._config.on_create)
+            on_create = cast("Callable[[], T]", self._config.on_create)
             r = on_create()
             self._in_use += 1
             self._created += 1
@@ -476,9 +485,9 @@ class Pool(Generic[T]):
         """
         on_create = self._config.on_create
         if self._async_on_create:
-            on_create_async = cast("typing.Callable[[], Awaitable[T]]", on_create)
+            on_create_async = cast("Callable[[], Awaitable[T]]", on_create)
             return await on_create_async()
-        on_create_sync = cast("typing.Callable[[], T]", on_create)
+        on_create_sync = cast("Callable[[], T]", on_create)
         return on_create_sync()
 
     async def _invoke_on_reset(self, resource: T) -> None:
@@ -487,12 +496,12 @@ class Pool(Generic[T]):
             return
         if self._async_on_reset:
             on_reset_async = cast(
-                "typing.Callable[[T], Awaitable[None]]",
+                "Callable[[T], Awaitable[None]]",
                 on_reset,
             )
             await on_reset_async(resource)
             return
-        on_reset_sync = cast("typing.Callable[[T], None]", on_reset)
+        on_reset_sync = cast("Callable[[T], None]", on_reset)
         on_reset_sync(resource)
 
     async def _maybe_destroy(self, resource: T) -> None:
@@ -503,12 +512,12 @@ class Pool(Generic[T]):
         try:
             if self._async_on_destroy:
                 on_destroy_async = cast(
-                    "typing.Callable[[T], Awaitable[None]]",
+                    "Callable[[T], Awaitable[None]]",
                     on_destroy,
                 )
                 await on_destroy_async(resource)
             else:
-                on_destroy_sync = cast("typing.Callable[[T], None]", on_destroy)
+                on_destroy_sync = cast("Callable[[T], None]", on_destroy)
                 on_destroy_sync(resource)
         except asyncio.CancelledError:
             raise
