@@ -60,9 +60,14 @@ class TestPoolConfig:
         with pytest.raises(FrozenInstanceError):
             cfg.max_size = 99  # type: ignore[misc]
 
-    def test_slotted(self) -> None:
+    def test_frozen_blocks_unknown_attr(self) -> None:
+        # @dataclass(frozen=True) ensures attribute writes raise — even for
+        # names not declared in the class — because `__setattr__` is
+        # overridden to always raise FrozenInstanceError. Note: PoolConfig is
+        # NOT slotted (intentional — see _config.py docstring on the
+        # Generic[T]+slots CPython bug).
         cfg = PoolConfig[int](max_size=1, on_create=_factory_sync)
-        with pytest.raises(AttributeError):
+        with pytest.raises(FrozenInstanceError):
             cfg.unknown_attr = "boom"  # type: ignore[attr-defined]
 
     def test_empty_name_coerces_to_default(self) -> None:
