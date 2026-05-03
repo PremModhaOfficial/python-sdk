@@ -1,20 +1,41 @@
 [project]
 name = "motadata-py-sdk"
 version = "1.0.0"
-description = "Motadata Python SDK — async resourcepool"
+description = "Motadata Python SDK — async resourcepool + NATS events subsystem"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+  # ----- nats-py-v1 runtime deps (TPRD §6 / design/dependencies.md) -----
+  "nats-py>=2.7.0,<3.0",
+  "msgpack>=1.0.7,<2.0",
+  "opentelemetry-api>=1.30.0,<2.0",
+  "opentelemetry-sdk>=1.30.0,<2.0",
+  "opentelemetry-exporter-otlp-proto-grpc>=1.30.0,<2.0",
+  "opentelemetry-exporter-otlp-proto-http>=1.30.0,<2.0",
+  "opentelemetry-propagator-b3>=1.30.0,<2.0",
+  "opentelemetry-propagator-jaeger>=1.30.0,<2.0",
+  # DD-001/SEC-3: instrumentation-logging is on the 0.x beta line; tightened upper bound to <0.63.
+  "opentelemetry-instrumentation-logging>=0.51b0,<0.63",
+  "pydantic>=2.7.0,<3.0",
+  "pydantic-settings>=2.3.0,<3.0",
+  # SEC-1: pyyaml is REQUIRED but every parse MUST use yaml.safe_load (impl-grep gate).
+  "pyyaml>=6.0,<7.0",
+]
 
 [project.optional-dependencies]
 dev = [
-  "pytest>=8.0",
-  "pytest-asyncio>=0.23",
+  # DD-002: pytest >=9.0.3 clears GHSA-6w46-j5rx-g56g (was 8.0; bumped at design phase D3 iter 1).
+  "pytest>=9.0.3",
+  # DD-003: pytest-asyncio bound <2.0 until M1 validates 1.x asyncio_mode.
+  "pytest-asyncio>=0.23,<2.0",
   "pytest-benchmark>=4.0",
   "pytest-cov>=4.1",
   "ruff>=0.4",
   "mypy>=1.10",
   "pip-audit>=2.7",
   "safety>=3.0",
+  # nats-py-v1 dev additions:
+  "testcontainers>=4.0,<5.0",
+  "import-linter>=2.0",
 ]
 
 [build-system]
@@ -25,7 +46,12 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.pytest.ini_options]
-asyncio_mode = "strict"
+# Switched from 'strict' to 'auto' per design/dependencies.md M1 condition #4 +
+# Python adapter toolchain (`active-packages.json::python.toolchain.leak_check`
+# uses `--asyncio-mode=auto`). Existing resourcepool tests are explicitly
+# `@pytest.mark.asyncio`-decorated and remain compatible with auto mode (auto
+# adds asyncio to undecorated coroutines but does not strip explicit decorators).
+asyncio_mode = "auto"
 testpaths = ["tests"]
 python_files = ["test_*.py", "bench_*.py"]
 python_functions = ["test_*", "bench_*"]
@@ -46,8 +72,8 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = [
-  "B011",  # asserts in tests are intentional
-  "SLF001",  # private member access in tests is intentional (testability)
+  "B011",   # asserts in tests are intentional
+  "SLF001", # private member access in tests is intentional (testability)
 ]
 
 [tool.mypy]
@@ -59,8 +85,37 @@ mypy_path = "src"
 module = "motadata_py_sdk.resourcepool._pool"
 warn_unused_ignores = true
 
+# nats-py-v1 packages (lazy; tightening per slice as it lands).
+[[tool.mypy.overrides]]
+module = "motadata_py_sdk.codec.*"
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = "motadata_py_sdk.events.*"
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = "motadata_py_sdk.otel.*"
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = "motadata_py_sdk.config.*"
+warn_unused_ignores = true
+
+# Third-party libs without complete type stubs (do not block our strict mode).
+[[tool.mypy.overrides]]
+module = ["nats.*", "msgpack.*", "testcontainers.*"]
+ignore_missing_imports = true
+
 [tool.coverage.run]
-source = ["src/motadata_py_sdk/resourcepool"]
+# Cover every nats-py-v1 package + resourcepool baseline.
+source = [
+  "src/motadata_py_sdk/resourcepool",
+  "src/motadata_py_sdk/codec",
+  "src/motadata_py_sdk/events",
+  "src/motadata_py_sdk/otel",
+  "src/motadata_py_sdk/config",
+]
 branch = true
 
 [tool.coverage.report]
@@ -68,4 +123,60 @@ exclude_lines = [
   "pragma: no cover",
   "if TYPE_CHECKING:",
   "raise NotImplementedError",
+]
+
+# ============================================================================
+# import-linter — module dependency graph enforcement (G122 backing).
+# Source: design/package-layout.md §Module dependency graph.
+# ============================================================================
+[tool.importlinter]
+root_packages = ["motadata_py_sdk"]
+
+[[tool.importlinter.contracts]]
+name = "Layered architecture (codec / events.utils / events.core / sibling pkgs / otel / config)"
+type = "layers"
+layers = [
+  "motadata_py_sdk.config",
+  "motadata_py_sdk.otel",
+  "motadata_py_sdk.events.middleware",
+  "motadata_py_sdk.events.corenats | motadata_py_sdk.events.jetstream | motadata_py_sdk.events.stores",
+  "motadata_py_sdk.events.core",
+  "motadata_py_sdk.events.utils",
+  "motadata_py_sdk.codec",
+]
+ignore_imports = [
+  # Pure type-only or constant re-exports across siblings are permitted via __init__.py only.
+]
+
+[[tool.importlinter.contracts]]
+name = "codec is fully independent of events.*"
+type = "forbidden"
+source_modules = ["motadata_py_sdk.codec"]
+forbidden_modules = ["motadata_py_sdk.events", "motadata_py_sdk.otel", "motadata_py_sdk.config"]
+
+[[tool.importlinter.contracts]]
+name = "events.core has no upward deps"
+type = "forbidden"
+source_modules = ["motadata_py_sdk.events.core"]
+forbidden_modules = [
+  "motadata_py_sdk.events.corenats",
+  "motadata_py_sdk.events.jetstream",
+  "motadata_py_sdk.events.stores",
+  "motadata_py_sdk.events.middleware",
+  "motadata_py_sdk.otel",
+  "motadata_py_sdk.config",
+]
+
+[[tool.importlinter.contracts]]
+name = "events.utils has no upward deps"
+type = "forbidden"
+source_modules = ["motadata_py_sdk.events.utils"]
+forbidden_modules = [
+  "motadata_py_sdk.events.core",
+  "motadata_py_sdk.events.corenats",
+  "motadata_py_sdk.events.jetstream",
+  "motadata_py_sdk.events.stores",
+  "motadata_py_sdk.events.middleware",
+  "motadata_py_sdk.otel",
+  "motadata_py_sdk.config",
 ]
